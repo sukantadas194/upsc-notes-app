@@ -9,6 +9,7 @@ const I = {
   book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.8 14.5 4 17.5 4 20 5.5V19c-2.5-1.4-5.5-1.4-8 .5-2.5-1.9-5.5-1.9-8-.5z"/><path d="M12 5.8v13.7"/></svg>',
   left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>',
   right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>'
 };
 const STEPS = ['Collect from Vajiram, Insights and Drishti', 'Combine matching topics', 'Write the notes', 'Tidy the layout', 'Simplify the language', 'Set colours and fonts', 'Save to Google Drive'];
@@ -90,7 +91,8 @@ function setup(msg) {
 }
 function shell() {
   if ($('#shell')) return;
-  app.innerHTML = `<header class="top"><span class="mark" aria-hidden="true"></span><span class="brand">Current affairs notes</span></header><div id="shell"><aside id="make" class="stack"></aside><main id="main" class="stack"></main></div><nav aria-label="Main"><button data-go="make">${I.cal}<span>Make notes</span></button><button data-go="progress">${I.run}<span>Progress</span></button><button data-go="read">${I.book}<span>Read</span></button></nav>`;
+  app.innerHTML = `<header class="top"><span class="mark" aria-hidden="true"></span><span class="brand">Current affairs notes</span><button class="icon-btn" data-settings aria-label="Settings">${I.gear}</button></header><div id="shell"><aside id="make" class="stack"></aside><main id="main" class="stack"></main></div><nav aria-label="Main"><button data-go="make">${I.cal}<span>Make notes</span></button><button data-go="progress">${I.run}<span>Progress</span></button><button data-go="read">${I.book}<span>Read</span></button></nav>`;
+  $('[data-settings]').onclick = openSettings;
   $('nav').onclick = e => { const v = e.target.closest('[data-go]')?.dataset.go; if (v) go(v === 'read' && S.book ? `read/${S.book.date}/${S.at}` : v); };
 }
 function drawMake() {
@@ -101,10 +103,11 @@ function drawMake() {
     g += `<button class="day ${s === 'done' ? 'done' : s ? 'part' : ''}${d === t ? ' today' : ''}" data-day="${d}" ${f ? 'disabled' : ''} aria-pressed="${d === S.sel}" aria-label="${nice(d)}, ${f ? 'not yet' : s === 'done' ? 'notes made' : s ? 'unfinished' : 'no notes'}">${i}</button>`;
   }
   const d = S.sel, s = S.days[d]?.state, has = S.days[d]?.path, b = busy();
-  const act = s === 'done' ? `<button class="btn" data-read>Read ${nice(d)}</button><button class="btn two" data-again ${b ? 'disabled' : ''}>Make these notes again</button>`
-    : `<button class="btn" data-start ${b ? 'disabled' : ''}>${s ? 'Continue' : 'Make notes for'} ${nice(d)}</button>${has ? '<button class="btn two" data-read>Read what is ready</button>' : ''}`;
+  const info = S.days[d], STEP_SHORT = ['collecting', 'combining', 'writing', 'tidying', 'simplifying', 'colours and fonts', 'saving to Drive'];
+  const sub = s === 'done' ? `${info.topics} topics${info.drive === false ? ', not saved to Drive yet' : ''}` : s ? `Stopped while ${STEP_SHORT[info.at ?? 0]}` : d > t ? 'Not yet' : 'No notes yet';
+  const act = s === 'done' ? `<button class="btn" data-read>Read ${nice(d)}</button>${info.drive === false ? `<button class="btn two" data-start ${b ? 'disabled' : ''}>Save to Google Drive</button>` : ''}<button class="btn two" data-again ${b ? 'disabled' : ''}>Make these notes again</button>`
+    : `<button class="btn" data-start ${b ? 'disabled' : ''}>${s ? `Continue from ${STEP_SHORT[info.at ?? 0]}` : `Make notes for ${nice(d)}`}</button>${has ? '<button class="btn two" data-read>Read what is ready</button>' : ''}`;
   const hint = b ? 'A run is in progress. You can start another when it ends.' : d === t && ist().getUTCHours() < 17 && !s ? 'The websites usually post in the late afternoon, so today may still be empty.' : s === 'done' ? '' : 'Takes about 30 to 45 minutes. You can close the app.';
-  const info = S.days[d], sub = s === 'done' ? `${info.topics} topics${info.drive === false ? ' · not in Drive yet' : ''}` : s ? 'Unfinished' : d > t ? 'Not yet' : 'No notes yet';
   el.innerHTML = `${S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : ''}
   <section class="cal card"><header><button data-m="-1" aria-label="Previous month">${I.left}</button><h2>${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2><button data-m="1" aria-label="Next month" ${S.month >= t.slice(0, 7) ? 'disabled' : ''}>${I.right}</button></header><div class="grid">${g}</div><div class="key"><span><i class="k1"></i>Made</span><span><i class="k2"></i>Unfinished</span><span><i></i>Missed</span></div></section>
   <section class="card pick-day"><p class="eyebrow">${new Date(d + 'T00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}</p><h2>${nice(d, true)}</h2><p class="mute">${sub}</p><div class="stack" style="gap:10px;margin-top:14px">${act}${hint ? `<p class="mute small" style="text-align:center">${hint}</p>` : ''}</div></section>
@@ -158,25 +161,9 @@ async function openBook(date) {
   if (!md) throw new Error(`There are no notes for ${nice(date)} yet.`);
   const heads = [...md.matchAll(/^## \*\*(\d+)\.\s*(.*?)\*\*.*$/gm)];
   const topics = heads.map((h, i) => ({ t: h[2].trim(), md: md.slice(h.index + h[0].length, heads[i + 1]?.index ?? md.length) }));
-  const day = md.slice(0, heads[0]?.index ?? md.length).split('<!-- CALENDAR')[1]?.split('<!-- GRADIENT TITLE')[0];
-  if (day) topics.unshift({ t: 'On this day', md: day.replace(/^[^\n]*\n/, ''), day: true });
+  const day = md.slice(0, heads[0]?.index ?? md.length).split('<!-- GRADIENT TITLE')[0];
+  if (/<!--\s*(HERO IMAGE|CALENDAR)/.test(day)) topics.unshift({ t: 'On this day', md: day, day: true });
   S.book = { date, topics };
-}
-function render(md) {
-  const clean = DOMPurify.sanitize(marked.parse(md.replace(/^(\s{4,})(?=<)/gm, '').replace(/End of Notes for .*/g, '')), { FORBID_TAGS: ['style', 'form', 'input', 'iframe'], RETURN_DOM_FRAGMENT: true });
-  const box = document.createElement('div'); box.append(clean);
-  for (const q of [...box.querySelectorAll('blockquote')].reverse()) {       // Obsidian callouts: > [!type]- Title
-    const p = q.querySelector('p'), m = p?.textContent.match(/^\s*\[!(\w+)\]([-+]?)\s*/); if (!m || p.parentElement !== q) continue;
-    const i = p.innerHTML.indexOf('\n'), head = (i < 0 ? p.innerHTML : p.innerHTML.slice(0, i)).replace(/^\s*\[!\w+\][-+]?\s*/, ''), rest = i < 0 ? '' : p.innerHTML.slice(i + 1);
-    const d = document.createElement('details'); if (m[2] !== '-') d.open = true;
-    const s = document.createElement('summary'); s.innerHTML = head.trim() || m[1][0].toUpperCase() + m[1].slice(1);
-    if (rest.trim()) p.innerHTML = rest; else p.remove();
-    d.append(s, ...q.childNodes); q.replaceWith(d);
-  }
-  box.querySelectorAll('img').forEach(i => { i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => i.remove(); });
-  box.querySelectorAll('a[href^=http]').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
-  box.querySelectorAll('[style]').forEach(e => { if (/fixed|sticky/.test(e.style.position)) e.style.position = 'static'; });
-  return box;
 }
 async function drawRead(date, at) {
   const el = $('#main');
@@ -187,7 +174,7 @@ async function drawRead(date, at) {
   const T = S.book.topics, i = S.at = Math.min(Math.max(at | 0, 0), T.length - 1), off = T[0]?.day ? 1 : 0, nt = T.length - off, num = k => T[k].day ? '' : k + 1 - off;
   const side = (k, w, ic) => T[k] ? `<button class="nextbtn ${w === 'Next' ? 'fwd' : ''}" data-at="${k}">${w === 'Back' ? ic : ''}<span><small>${w}</small>${esc(T[k].t)}</span>${w === 'Next' ? ic : ''}</button>` : '<span></span>';
   el.innerHTML = `<div class="rhead"><div><p class="eyebrow">${nice(date, true)}</p><p class="count">${T[i].day ? 'Before the topics' : `Topic ${num(i)} of ${nt}`}</p></div><button class="chip" data-all>${I.list}All topics</button></div><div class="dots" aria-hidden="true">${T.map((x, k) => `<i class="${k === i ? 'on' : ''}${x.day ? ' day' : ''}"></i>`).join('')}</div><article class="page ${T[i].day ? 'otd' : ''}"><div class="prose"><h1>${esc(T[i].t)}</h1></div></article><div class="pager">${side(i - 1, 'Back', I.left)}${side(i + 1, 'Next', I.right)}</div>`;
-  const body = render(T[i].md); $('.prose', el).append(body);
+  const { node, sections } = renderTopic(T[i].md, { hero: T[i].day }); $('.prose', el).append(node); pill(sections); enter(el);
   const to = k => go(`read/${date}/${k}`);
   el.onclick = e => {
     const a = e.target.closest('a[href^="#"]'); if (a && el.contains(a)) return e.preventDefault();
@@ -201,11 +188,14 @@ async function drawRead(date, at) {
 }
 
 // ---------- loop ----------
+function enter(el) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
 function draw() {
   if (!S.token) return; shell(); drawMake();
+  if (S.view !== 'read') dropPill();
   document.body.dataset.view = S.view;
   document.querySelectorAll('nav button').forEach(b => b.dataset.go === S.view || (S.view === 'make' && b.dataset.go === 'progress' && innerWidth >= 900) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (S.view !== 'read') { $('#main').onclick = null; drawProgress(); }
+  if (S.view !== 'read') { $('#main').onclick = null; const was = S.shown; drawProgress(); if (was !== S.view) enter($('#main')); }
+  S.shown = S.view;
 }
 function route() { const [v, d, i] = location.hash.slice(1).split('/'); S.view = ['progress', 'read'].includes(v) ? v : 'make'; draw(); if (S.view === 'read') drawRead(/^\d{4}-\d\d-\d\d$/.test(d) && d, i); }
 let timer, inflight;
@@ -223,7 +213,7 @@ async function boot() {
 }
 addEventListener('hashchange', () => { if (S.token) route(); });
 addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-marked.use({ gfm: true, breaks: false });
+marked.use({ gfm: true, breaks: true });   // Obsidian shows single line breaks
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 const preset = location.hash.match(/^#repo=([\w.-]+\/[\w.-]+)$/); if (preset) { S.repo = preset[1]; history.replaceState(null, '', location.pathname); }
 S.token && S.repo ? boot() : setup();
