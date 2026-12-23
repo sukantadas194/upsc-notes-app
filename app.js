@@ -3,6 +3,14 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const app = $('#app'), dlg = $('#dlg');
+const I = {
+  cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.8 14.5 4 17.5 4 20 5.5V19c-2.5-1.4-5.5-1.4-8 .5-2.5-1.9-5.5-1.9-8-.5z"/><path d="M12 5.8v13.7"/></svg>',
+  left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg>'
+};
 const STEPS = ['Collect from Vajiram, Insights and Drishti', 'Combine matching topics', 'Write the notes', 'Tidy the layout', 'Simplify the language', 'Set colours and fonts', 'Save to Google Drive'];
 const S = { repo: store.get('repo'), token: store.get('token'), days: {}, live: null, daily: null, sel: null, month: null, view: 'make', pending: null, err: '', branch: 'main', book: null, at: 0 };
 
@@ -69,10 +77,10 @@ function ask(title, text, yes, fn) {
 function go(v) { location.hash = v; }
 function setup(msg) {
   document.body.removeAttribute('data-view');
-  app.innerHTML = `<main class="setup stack"><h1>Current affairs notes</h1><p>Connect this device once. The token stays in this browser only.</p>${msg ? `<p class="err" role="alert">${esc(msg)}</p>` : ''}
+  app.innerHTML = `<main class="setup stack"><span class="mark big" aria-hidden="true"></span><h1>Current affairs notes</h1><p>Connect this device once. The token stays in this browser only.</p>${msg ? `<p class="err" role="alert">${esc(msg)}</p>` : ''}
   <form class="stack"><label>Repository<input name="repo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="yourname/upsc-notes" value="${esc(S.repo)}" required pattern="[\\w.\\-]+/[\\w.\\-]+"></label>
   <label>GitHub access token<input name="token" type="password" autocomplete="off" required></label><button class="btn">Connect</button></form>
-  <details class="sheet"><summary style="min-height:44px;line-height:44px;font-weight:600">How to get a token</summary><ol class="small"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub’s new token page</a>.</li><li>Choose “Only select repositories” and pick your notes repository.</li><li>Under permissions, add Contents: Read-only and Actions: Read and write.</li><li>Create it, copy it and paste it here.</li></ol></details></main>`;
+  <details class="card"><summary style="min-height:44px;line-height:44px;font-weight:600">How to get a token</summary><ol class="small"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub’s new token page</a>.</li><li>Choose “Only select repositories” and pick your notes repository.</li><li>Under permissions, add Contents: Read-only and Actions: Read and write.</li><li>Create it, copy it and paste it here.</li></ol></details></main>`;
   $('form', app).onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('button', f); b.disabled = true; b.textContent = 'Connecting';
     S.repo = f.repo.value.trim(); S.token = f.token.value.trim();
@@ -82,25 +90,26 @@ function setup(msg) {
 }
 function shell() {
   if ($('#shell')) return;
-  app.innerHTML = `<div id="shell"><aside id="make" class="stack"></aside><main id="main" class="stack"></main><nav aria-label="Main"><button data-go="make">Make notes</button><button data-go="progress">Progress</button><button data-go="read">Read</button></nav></div>`;
-  $('nav').onclick = e => { const v = e.target.dataset.go; if (v) go(v === 'read' && S.book ? `read/${S.book.date}/${S.at}` : v); };
+  app.innerHTML = `<header class="top"><span class="mark" aria-hidden="true"></span><span class="brand">Current affairs notes</span></header><div id="shell"><aside id="make" class="stack"></aside><main id="main" class="stack"></main></div><nav aria-label="Main"><button data-go="make">${I.cal}<span>Make notes</span></button><button data-go="progress">${I.run}<span>Progress</span></button><button data-go="read">${I.book}<span>Read</span></button></nav>`;
+  $('nav').onclick = e => { const v = e.target.closest('[data-go]')?.dataset.go; if (v) go(v === 'read' && S.book ? `read/${S.book.date}/${S.at}` : v); };
 }
 function drawMake() {
   const el = $('#make'), [y, m] = S.month.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, t = today();
   let g = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('') + '<b></b>'.repeat(lead);
   for (let i = 1; i <= n; i++) {
     const d = `${S.month}-${String(i).padStart(2, '0')}`, s = S.days[d]?.state, f = d > t;
-    g += `<button class="day ${s === 'done' ? 'done' : s ? 'part' : ''}" data-day="${d}" ${f ? 'disabled' : ''} aria-pressed="${d === S.sel}" aria-label="${nice(d)}, ${f ? 'not yet' : s === 'done' ? 'notes made' : s ? 'unfinished' : 'no notes'}">${i}</button>`;
+    g += `<button class="day ${s === 'done' ? 'done' : s ? 'part' : ''}${d === t ? ' today' : ''}" data-day="${d}" ${f ? 'disabled' : ''} aria-pressed="${d === S.sel}" aria-label="${nice(d)}, ${f ? 'not yet' : s === 'done' ? 'notes made' : s ? 'unfinished' : 'no notes'}">${i}</button>`;
   }
   const d = S.sel, s = S.days[d]?.state, has = S.days[d]?.path, b = busy();
   const act = s === 'done' ? `<button class="btn" data-read>Read ${nice(d)}</button><button class="btn two" data-again ${b ? 'disabled' : ''}>Make these notes again</button>`
     : `<button class="btn" data-start ${b ? 'disabled' : ''}>${s ? 'Continue' : 'Make notes for'} ${nice(d)}</button>${has ? '<button class="btn two" data-read>Read what is ready</button>' : ''}`;
   const hint = b ? 'A run is in progress. You can start another when it ends.' : d === t && ist().getUTCHours() < 17 && !s ? 'The websites usually post in the late afternoon, so today may still be empty.' : s === 'done' ? '' : 'Takes about 30 to 45 minutes. You can close the app.';
-  el.innerHTML = `<h1>Current affairs notes</h1>${S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : ''}
-  <section class="cal"><header><button data-m="-1" aria-label="Previous month">‹</button><h2>${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2><button data-m="1" aria-label="Next month" ${S.month >= t.slice(0, 7) ? 'disabled' : ''}>›</button></header><div class="grid">${g}</div><div class="key"><span><i class="k1"></i>Made</span><span><i class="k2"></i>Unfinished</span><span><i></i>Missed</span></div></section>
-  <div class="stack" style="gap:10px">${act}${hint ? `<p class="mute small" style="text-align:center">${hint}</p>` : ''}</div>
-  ${S.daily == null ? '' : `<div class="sheet daily"><span><b>Every day at 9:15 pm</b><br><span class="mute small">${S.daily ? 'Starts by itself' : 'Off'}</span></span><button class="sw" role="switch" aria-checked="${S.daily}" aria-label="Make notes every day at 9:15 pm"><i></i></button></div>`}
-  <button data-out style="align-self:center;min-height:44px;border:0;background:none;color:var(--mute);text-decoration:underline">Disconnect this device</button>`;
+  const info = S.days[d], sub = s === 'done' ? `${info.topics} topics${info.drive === false ? ' · not in Drive yet' : ''}` : s ? 'Unfinished' : d > t ? 'Not yet' : 'No notes yet';
+  el.innerHTML = `${S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : ''}
+  <section class="cal card"><header><button data-m="-1" aria-label="Previous month">${I.left}</button><h2>${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2><button data-m="1" aria-label="Next month" ${S.month >= t.slice(0, 7) ? 'disabled' : ''}>${I.right}</button></header><div class="grid">${g}</div><div class="key"><span><i class="k1"></i>Made</span><span><i class="k2"></i>Unfinished</span><span><i></i>Missed</span></div></section>
+  <section class="card pick-day"><p class="eyebrow">${new Date(d + 'T00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}</p><h2>${nice(d, true)}</h2><p class="mute">${sub}</p><div class="stack" style="gap:10px;margin-top:14px">${act}${hint ? `<p class="mute small" style="text-align:center">${hint}</p>` : ''}</div></section>
+  ${S.daily == null ? '' : `<div class="card daily"><span><b>Every day at 9:15 pm</b><br><span class="mute small">${S.daily ? 'Starts by itself' : 'Off'}</span></span><button class="sw" role="switch" aria-checked="${S.daily}" aria-label="Make notes every day at 9:15 pm"><i></i></button></div>`}
+  <button data-out class="link">Disconnect this device</button>`;
   el.onclick = e => {
     const q = e.target.closest('button'); if (!q) return;
     if (q.dataset.day) { S.sel = q.dataset.day; drawMake(); $(`[data-day="${S.sel}"]`, el).focus(); }
@@ -115,21 +124,23 @@ function drawMake() {
 function drawProgress() {
   const el = $('#main'), l = S.live, open = $('.log', el)?.open;
   const err = S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : '';
-  if (S.pending) { el.innerHTML = `${err}<div><h1>${nice(S.pending.date)}</h1><p class="mute">Starting. This takes a minute or two.</p></div><section class="sheet"><ol class="list">${STEPS.map(s => `<li>${s}</li>`).join('')}</ol></section>`; return; }
-  if (!l) { el.innerHTML = `${err}<h1>Progress</h1><p>No run yet. Pick a day on the calendar to make its notes.</p>`; return; }
+  if (S.pending) { el.innerHTML = `${err}<section class="card hero"><div class="ring" style="--p:2"><div><b>…</b><small>starting</small></div></div><div><p class="eyebrow">Starting</p><h1>${nice(S.pending.date)}</h1><p class="mute">This takes a minute or two.</p></div></section><section class="card"><ol class="list steps">${STEPS.map(s => `<li>${s}</li>`).join('')}</ol></section>`; return; }
+  if (!l) { el.innerHTML = `${err}<section class="card empty"><h1>Progress</h1><p class="mute">No run yet. Pick a day on the calendar to make its notes.</p></section>`; return; }
   const st = l.state, on = st === 'running', bad = st === 'stopped', n = l.total || 0, c = Math.min(l.count || 0, n), verb = { 1: 'Combining', 2: 'Writing', 4: 'Simplifying' }[l.step];
   const sub = st === 'done' ? (l.message || 'All done.') : bad ? (n && verb ? `Stopped with ${n - c} topics left` : 'Stopped') : S.stopping ? 'Stopping' : verb && n ? `${verb} topic ${Math.min(c + 1, n)} of ${n}` : STEPS[l.step] || '';
   if (!on) S.stopping = false;
   const bar = n && verb && st !== 'done' ? `<div class="bar" role="img" aria-label="${c} of ${n} topics">${Array.from({ length: n }, (_, i) => `<i class="${i < c ? 'd' : i === c ? (bad ? 'x' : 'n') : ''}"></i>`).join('')}</div>` : '';
   const steps = STEPS.map((s, i) => `<li class="${i < l.step ? 'd' : i === l.step ? (bad ? 'x' : 'n') : ''}"><span>${s}${i === l.step && n && verb ? `<small>${c} done, ${n - c} to go</small>` : ''}</span></li>`).join('');
   const tp = l.topics || [], partial = (l.step > 2 || tp.some(x => x.s === 2));
-  el.innerHTML = `${err}<div><h1>${nice(l.date)}</h1><p class="${bad ? 'red' : 'mute'}" role="status">${esc(sub)}</p></div>${bar}
-  ${bad && l.message ? `<div class="sheet" style="padding:14px 16px">${esc(l.message)}</div>` : ''}
+  const pct = st === 'done' ? 1 : n && verb ? c / n : l.step / 7;
+  const ring = `<div class="ring ${bad ? 'bad' : st === 'done' ? 'ok' : ''}" style="--p:${(pct * 100).toFixed(1)}" role="img" aria-label="${Math.round(pct * 100)} percent"><div><b>${st === 'done' ? '✓' : n && verb ? c : l.step + 1}</b><small>${st === 'done' ? 'done' : n && verb ? `of ${n} topics` : `step of 7`}</small></div></div>`;
+  el.innerHTML = `${err}<section class="card hero">${ring}<div><p class="eyebrow">${st === 'done' ? 'Finished' : bad ? 'Stopped' : 'Running'}</p><h1>${nice(l.date)}</h1><p class="${bad ? 'red' : 'mute'}" role="status">${esc(sub)}</p></div></section>${bar}
+  ${bad && l.message ? `<div class="card note">${esc(l.message)}</div>` : ''}
   ${on && l.current ? `<div class="now"><span class="small">${l.step === 0 ? 'Collecting from' : verb === 'Combining' ? 'Combining now' : 'Writing now'}</span><strong>${esc(l.current)}</strong></div>` : ''}
-  ${(l.warnings || []).length ? `<div class="sheet small">${l.warnings.map(w => `<p style="padding:4px 0">${esc(w)}</p>`).join('')}</div>` : ''}
-  <div class="cols"><section class="sheet" aria-label="Steps"><ol class="list">${steps}</ol></section>${tp.length ? `<section class="sheet" aria-label="Topics"><ol class="list topics">${tp.map(x => `<li class="${x.s === 2 ? 'd' : x.s === 1 && on ? 'n' : ''}"><span>${esc(x.t)}</span></li>`).join('')}</ol></section>` : ''}</div>
+  ${(l.warnings || []).length ? `<div class="card small">${l.warnings.map(w => `<p style="padding:4px 0">${esc(w)}</p>`).join('')}</div>` : ''}
+  <div class="cols"><section class="card" aria-label="Steps"><ol class="list steps">${steps}</ol></section>${tp.length ? `<section class="card" aria-label="Topics"><ol class="list topics">${tp.map(x => `<li class="${x.s === 2 ? 'd' : x.s === 1 && on ? 'n' : ''}"><span>${esc(x.t)}</span></li>`).join('')}</ol></section>` : ''}</div>
   <div class="row">${bad ? `<button class="btn" data-c>Continue</button>` : ''}${partial || st === 'done' ? `<button class="btn ${st === 'done' ? '' : 'two'}" data-r>${st === 'done' ? `Read ${nice(l.date)}` : 'Read what is ready'}</button>` : ''}${on ? `<button class="btn two stop" data-s ${S.stopping ? 'disabled' : ''}>Stop</button>` : ''}</div>
-  <details class="sheet log" ${open ? 'open' : ''}><summary>Full log</summary><pre>${esc((l.log || []).join('\n'))}</pre></details>`;
+  <details class="card log" ${open ? 'open' : ''}><summary>Full log</summary><pre>${esc((l.log || []).join('\n'))}</pre></details>`;
   const on1 = (q, f) => { const b = $(q, el); if (b) b.onclick = f; };
   on1('[data-c]', () => start(l.date, false)); on1('[data-s]', stop); on1('[data-r]', () => { S.book = null; go(`read/${l.date}/0`); });
 }
@@ -148,7 +159,7 @@ async function openBook(date) {
   const heads = [...md.matchAll(/^## \*\*(\d+)\.\s*(.*?)\*\*.*$/gm)];
   const topics = heads.map((h, i) => ({ t: h[2].trim(), md: md.slice(h.index + h[0].length, heads[i + 1]?.index ?? md.length) }));
   const day = md.slice(0, heads[0]?.index ?? md.length).split('<!-- CALENDAR')[1]?.split('<!-- GRADIENT TITLE')[0];
-  if (day) topics.push({ t: 'On this day', md: day.replace(/^[^\n]*\n/, '') });
+  if (day) topics.unshift({ t: 'On this day', md: day.replace(/^[^\n]*\n/, ''), day: true });
   S.book = { date, topics };
 }
 function render(md) {
@@ -173,16 +184,16 @@ async function drawRead(date, at) {
   if (S.book?.date !== date) el.innerHTML = `<p class="mute" role="status">Opening ${nice(date)}</p>`;
   try { await openBook(date); } catch (e) { el.innerHTML = `<h1>${nice(date)}</h1><p class="err" role="alert">${esc(e.message)}</p>`; return; }
   if (!location.hash.startsWith(`#read/${date}/`)) return;
-  const T = S.book.topics, i = S.at = Math.min(Math.max(at | 0, 0), T.length - 1), nt = T.length - (T.at(-1)?.t === 'On this day' ? 1 : 0);
-  const side = (k, w) => T[k] ? `<button class="btn two" data-at="${k}" style="font-size:16px">${w}: ${esc(T[k].t.length > 42 ? T[k].t.slice(0, 40) + '…' : T[k].t)}</button>` : '';
-  el.innerHTML = `<div class="rhead"><span>${nice(date, true)}</span><button class="btn two" data-all>All ${nt} topics</button></div><article class="page"><div class="prose"><h1>${esc(T[i].t)}</h1></div></article><div class="row">${side(i - 1, 'Back')}${side(i + 1, 'Next')}</div>`;
+  const T = S.book.topics, i = S.at = Math.min(Math.max(at | 0, 0), T.length - 1), off = T[0]?.day ? 1 : 0, nt = T.length - off, num = k => T[k].day ? '' : k + 1 - off;
+  const side = (k, w, ic) => T[k] ? `<button class="nextbtn ${w === 'Next' ? 'fwd' : ''}" data-at="${k}">${w === 'Back' ? ic : ''}<span><small>${w}</small>${esc(T[k].t)}</span>${w === 'Next' ? ic : ''}</button>` : '<span></span>';
+  el.innerHTML = `<div class="rhead"><div><p class="eyebrow">${nice(date, true)}</p><p class="count">${T[i].day ? 'Before the topics' : `Topic ${num(i)} of ${nt}`}</p></div><button class="chip" data-all>${I.list}All topics</button></div><div class="dots" aria-hidden="true">${T.map((x, k) => `<i class="${k === i ? 'on' : ''}${x.day ? ' day' : ''}"></i>`).join('')}</div><article class="page ${T[i].day ? 'otd' : ''}"><div class="prose"><h1>${esc(T[i].t)}</h1></div></article><div class="pager">${side(i - 1, 'Back', I.left)}${side(i + 1, 'Next', I.right)}</div>`;
   const body = render(T[i].md); $('.prose', el).append(body);
   const to = k => go(`read/${date}/${k}`);
   el.onclick = e => {
     const a = e.target.closest('a[href^="#"]'); if (a && el.contains(a)) return e.preventDefault();
     const b = e.target.closest('[data-at]'); if (b) to(+b.dataset.at);
     if (e.target.closest('[data-all]')) {
-      dlg.innerHTML = `<h2>${nice(date)}</h2>${T.map((x, k) => `<button class="pick" data-k="${k}" ${k === i ? 'aria-current="true"' : ''}>${k < nt ? k + 1 + '. ' : ''}${esc(x.t)}</button>`).join('')}`;
+      dlg.innerHTML = `<h2>${nice(date)}</h2><p class="mute small" style="margin:-6px 0 10px">${nt} topics</p>${T.map((x, k) => `<button class="pick" data-k="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="n">${x.day ? '★' : num(k)}</span>${esc(x.t)}</button>`).join('')}`;
       dlg.onclick = v => { const k = v.target.dataset?.k; if (k != null || v.target === dlg) { dlg.close(); dlg.onclick = null; if (k != null) to(+k); } }; dlg.showModal();
     }
   };
