@@ -132,7 +132,8 @@ details.callout[open]>.callout-content{animation:open .24s var(--ease)}
 .cd::after{content:"";width:7px;height:7px;border-radius:4px;background:var(--line);transition:width .25s var(--ease),background-color .25s var(--ease)} .cd.on::after{width:20px;background:var(--blue)}
 .zoomable{cursor:zoom-in}
 /* viewer */
-.viewer{--fade:1;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,calc(.94*var(--fade)));display:flex;align-items:center;justify-content:center;animation:fadeIn .2s var(--ease);touch-action:none}
+.viewer{--fade:1;position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s var(--ease);touch-action:none}
+.viewer::before{content:"";position:absolute;inset:0;background:#000;opacity:calc(var(--fade) * .97)}
 .viewer.out{animation:fadeOut .2s var(--ease) forwards}
 .vstage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .vstage img{max-width:100vw;max-height:100dvh;object-fit:contain;transition:transform .22s var(--ease);user-select:none;-webkit-user-drag:none;animation:zoomIn .24s var(--ease)}
