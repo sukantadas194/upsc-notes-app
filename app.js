@@ -152,7 +152,7 @@ function drawProgress() {
 async function openBook(date) {
   if (S.book?.date === date) return;
   const key = `https://notes.local/${S.repo}/${date}`, box = await globalThis.caches?.open('notes').catch(() => null);
-  const live = S.live?.date === date && S.live.state !== 'done';
+  const live = S.live?.date === date && (S.live.state === 'running' || !S.days[date]?.path);
   let md;
   try {
     md = live ? await file('notes.md', 'live') : S.days[date]?.path ? await file(S.days[date].path) : null;
