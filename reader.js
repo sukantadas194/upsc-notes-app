@@ -100,8 +100,28 @@ function renderTopic(md, { hero } = {}) {
     const target = el.closest('p, h1, h2, h3, h4, div') || el;
     target.id = 'sec-' + secs.length; target.classList.add('sec'); secs.push({ name: hit[1], id: target.id });
   });
-  box.querySelectorAll('.prose-h4, h4').forEach(h => h.classList.add('sub'));
+  markSubheads(box);
   return { node: box, sections: secs };
+}
+// Every sub heading of a topic gets one look: same size, serif, underlined (as "Key Highlights").
+function markSubheads(box) {
+  const out = el => !el.closest('.callout, li, blockquote, table, .hero-banner, [style*="position:absolute"]');
+  box.querySelectorAll('p').forEach(p => {
+    const sp = p.querySelector(':scope > span[style*="border-bottom"]');
+    const t = p.textContent.trim();
+    if (out(p) && (sp && t.length < 60 || /^✅?\s*UPSC One-Liner$|^Sources Consulted:?$/.test(t))) {
+      p.classList.add('subhead');
+      if (!sp) wrapUl(p);
+    }
+  });
+  box.querySelectorAll('h2, h3, h4, h5').forEach(h => { if (out(h)) { h.classList.add('subhead'); wrapUl(h); } });
+}
+function wrapUl(el) {
+  if (el.querySelector('.ul')) return;
+  const span = document.createElement('span'); span.className = 'ul';
+  const nodes = [...el.childNodes]; let lead = '';
+  if (nodes[0]?.nodeType === 3) { const m = nodes[0].textContent.match(/^[^\p{L}\p{N}]+/u); if (m && m[0].trim()) { lead = m[0]; nodes[0].textContent = nodes[0].textContent.slice(m[0].length); } }
+  nodes.forEach(n => span.append(n)); el.textContent = lead; el.append(span);
 }
 function prepImg(i) {
   i.loading = 'lazy'; i.decoding = 'async'; i.referrerPolicy = 'no-referrer';

@@ -1,4 +1,4 @@
-const C = 'app-v3', F = ['./', 'index.html', 'style.css', 'app.js', 'reader.js', 'marked.min.js', 'purify.min.js', 'icon-192.png', 'manifest.webmanifest'];
+const C = 'app-v4', F = ['./', 'index.html', 'style.css', 'app.js', 'reader.js', 'marked.min.js', 'purify.min.js', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {           // newest version when online, saved copy when offline
